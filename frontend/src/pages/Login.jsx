@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, saveAuth } from '../api.js'
 import ThemeToggle from '../ThemeToggle.jsx'
+import { MobileAppButton } from '../MobileApp.jsx'
 
 const DEMO = [
   { u: 'company', label: 'شرکت', icon: '🏢' },
