@@ -515,3 +515,238 @@ def run_report(
               "from": from_date, "to": to_date}
     now = datetime.utcnow()
     return _envelope(rid, _REPORT_IMPL[rid](db, user, params, now), params)
+
+
+# ==================================================================
+# دریل‌دان گزارش‌ها — لایه‌های تفصیلی (حداقل ۳ لایه)
+# لایه ۱: نمودار اصلی → لایه ۲: ریز تفکیک انتخاب کاربر → لایه ۳: پرونده/متقاضی
+# ==================================================================
+
+def _stage_days(r, now):
+    logs = sorted(r.logs, key=lambda l: l.id)
+    if not logs:
+        return 0, None
+    last = logs[-1]
+    days = round((now - last.created_at).total_seconds() / 86400, 1)
+    return days, last.created_at
+
+
+def _drill_stage_dwell(db, user, params, value, now):
+    requests = _apply_common_filters(db, user, params)
+    if params["key"] == "stage":
+        rows = []
+        for r in requests:
+            if r.status != value:
+                continue
+            days, started = _stage_days(r, now)
+            rows.append({"request_no": r.request_no, "company": r.company_org, "subject": r.subject,
+                         "stage": REQ_STATUS_LABELS.get(r.status, r.status), "days_in_stage": days,
+                         "started_at": started.isoformat(timespec="seconds") if started else "",
+                         "request_id": r.id})
+        rows.sort(key=lambda x: -x["days_in_stage"])
+        return ({"request_no": "شماره", "company": "شرکت", "subject": "موضوع", "stage": "مرحله",
+                 "days_in_stage": "روزهای توقف", "started_at": "شروع مرحله"}, rows,
+                f"پرونده‌های متوقف در مرحله «{REQ_STATUS_LABELS.get(value, value)}»")
+    # key=company
+    rows = []
+    for r in requests:
+        if r.company_org != value:
+            continue
+        days, started = _stage_days(r, now)
+        if r.status in TERMINAL_STATUSES:
+            continue
+        rows.append({"stage": REQ_STATUS_LABELS.get(r.status, r.status), "request_no": r.request_no,
+                     "subject": r.subject, "days_in_stage": days, "request_id": r.id})
+    agg = {}
+    for row in rows:
+        agg[row["stage"]] = agg.get(row["stage"], 0) + 1
+    rows = [{"stage": k, "open_count": v} for k, v in sorted(agg.items(), key=lambda kv: -kv[1])]
+    return ({"stage": "مرحله", "open_count": "تعداد متوقف"}, rows, f"توزیع مراحل توقف شرکت «{value}»")
+
+
+def _drill_decision_deadline(db, user, params, value, now):
+    requests = _apply_common_filters(db, user, params)
+    decided = [r for r in requests if r.submitted_at and r.decided_at]
+    resubmitted_ids = {r.id for r in requests if len([l for l in r.logs if l.to_status == ReqStatus.SUBMITTED]) > 1}
+    buckets = {
+        "on_time": [r for r in decided if (r.decided_at - r.submitted_at) <= timedelta(days=DECISION_DEADLINE_DAYS)],
+        "late": [r for r in decided if (r.decided_at - r.submitted_at) > timedelta(days=DECISION_DEADLINE_DAYS)],
+        "rejected": [r for r in decided if r.status == ReqStatus.REJECTED_BY_GROUP],
+        "returned": [r for r in requests if r.id in resubmitted_ids],
+        "pending": [r for r in requests if r.status == ReqStatus.SUBMITTED and r.submitted_at],
+    }
+    rows = []
+    for r in buckets.get(value, []):
+        days = round((now - (r.submitted_at or now)).total_seconds() / 86400, 1)
+        over = "بله" if (value == "pending" and days > DECISION_DEADLINE_DAYS) else ""
+        rows.append({"request_no": r.request_no, "company": r.company_org, "subject": r.subject,
+                     "submitted_at": r.submitted_at.isoformat(timespec="seconds") if r.submitted_at else "",
+                     "decided_at": r.decided_at.isoformat(timespec="seconds") if r.decided_at else "—",
+                     "days": round((r.decided_at - r.submitted_at).total_seconds() / 86400, 1) if r.decided_at else days,
+                     "over": over, "request_id": r.id})
+    labels = {"on_time": "تعیین‌تکلیف در مهلت", "late": "تعیین‌تکلیف خارج از مهلت", "rejected": "ردشده در کمیته",
+              "returned": "عودت‌شده به شرکت", "pending": "در انتظار تعیین تکلیف"}
+    cols = {"request_no": "شماره", "company": "شرکت", "subject": "موضوع", "submitted_at": "ارسال",
+            "decided_at": "تعیین تکلیف", "days": "روز", "over": "خارج از مهلت"}
+    return cols, rows, labels.get(value, value)
+
+
+def _drill_capacity(db, user, params, value, now):
+    requests = _apply_common_filters(db, user, params)
+    rows = []
+    for r in requests:
+        permit = r.permit
+        approved_map = {i.position_item_id: i.approved_count for i in permit.items} if permit else {}
+        for p in r.positions:
+            if p.job_title != value:
+                continue
+            hired = sum(1 for a in r.applicants if a.position_item_id == p.id and a.status == ApplicantStatus.HIRED)
+            approved = approved_map.get(p.id, 0)
+            rows.append({"request_no": r.request_no, "company": r.company_org, "requested": p.count,
+                         "approved": approved, "hired": hired, "remaining": max(approved - hired, 0),
+                         "utilization_pct": round(hired * 100 / approved) if approved else 0,
+                         "status_label": REQ_STATUS_LABELS.get(r.status, r.status), "request_id": r.id})
+    cols = {"request_no": "شماره", "company": "شرکت", "requested": "درخواستی", "approved": "مجاز",
+            "hired": "مصرف‌شده", "remaining": "باقی‌مانده", "utilization_pct": "مصرف٪", "status_label": "وضعیت"}
+    return cols, rows, f"ردیف شغلی «{value}» به تفکیک درخواست‌ها"
+
+
+def _drill_funnel(db, user, params, value, now):
+    requests = _apply_common_filters(db, user, params)
+    req_ids = [r.id for r in requests]
+    if not req_ids:
+        return {"company": "شرکت", "count": "تعداد"}, [], "متقاضیان"
+    query = db.query(Applicant).filter(Applicant.request_id.in_(req_ids), Applicant.status == value)
+    applicants = query.all()
+    req_by_id = {r.id: r for r in requests}
+    if user.role in (Role.TCG, Role.SECURITY, Role.SELECTION):
+        # نقش‌های محدود: فقط شمارش تجمیعی به‌تفکیک شرکت، بدون داده شخصی
+        agg = {}
+        for a in applicants:
+            r = req_by_id.get(a.request_id)
+            if r:
+                agg[r.company_org] = agg.get(r.company_org, 0) + 1
+        rows = [{"company": k, "count": v} for k, v in sorted(agg.items(), key=lambda kv: -kv[1])]
+        return {"company": "شرکت", "count": "تعداد متقاضی"}, rows, "تعداد متقاضیان به تفکیک شرکت"
+    pos_by_id = {p.id: p for r in requests for p in r.positions}
+    rows = []
+    for a in applicants:
+        r = req_by_id.get(a.request_id)
+        pos = pos_by_id.get(a.position_item_id)
+        rows.append({"full_name": a.full_name, "request_no": r.request_no if r else "", "company": r.company_org if r else "",
+                     "position": pos.job_title if pos else "", "total_score": a.total_score or 0,
+                     "days": round((now - a.created_at).total_seconds() / 86400, 1), "request_id": a.request_id})
+    rows.sort(key=lambda x: -x["total_score"])
+    cols = {"full_name": "نام متقاضی", "request_no": "درخواست", "company": "شرکت", "position": "ردیف شغلی",
+            "total_score": "امتیاز کل", "days": "روز از ثبت‌نام"}
+    return cols, rows, f"متقاضیان در پله «{value}» — مرتب بر اساس امتیاز"
+
+
+def _drill_pending_checks(db, user, params, value, now):
+    requests = _apply_common_filters(db, user, params)
+    target = ApplicantStatus.COMMITTEE_APPROVED if value == "security" else ApplicantStatus.SECURITY_CLEARED
+    rows = []
+    for r in requests:
+        n = sum(1 for a in r.applicants if a.status == target)
+        if n:
+            rows.append({"request_no": r.request_no, "company": r.company_org, "subject": r.subject,
+                         "awaiting_count": n, "request_id": r.id})
+    rows.sort(key=lambda x: -x["awaiting_count"])
+    label = "صف بررسی حراست" if value == "security" else "صف بررسی گزینش"
+    cols = {"request_no": "شماره پرونده", "company": "شرکت", "subject": "موضوع", "awaiting_count": "تعداد در صف"}
+    return cols, rows, f"{label} — شمارش به تفکیک پرونده (بدون جزئیات محرمانه)"
+
+
+def _drill_integrations(db, user, params, value, now):
+    if user.role in (Role.TCG, Role.SECURITY, Role.SELECTION):
+        raise HTTPException(403, "این گزارش برای نقش شما قابل دسترس نیست")
+    requests = _apply_common_filters(db, user, params)
+    req_by_id = {r.id: r for r in requests}
+    req_ids = [r.id for r in requests]
+    ex_query = db.query(RahkaranExchange)
+    if req_ids:
+        ex_query = ex_query.filter(RahkaranExchange.request_id.in_(req_ids))
+    exchanges = ex_query.order_by(RahkaranExchange.updated_at.desc()).all()
+
+    rows = []
+    if value == "D-05":
+        for e in exchanges:
+            if e.status == "FAILED":
+                r = req_by_id.get(e.request_id)
+                rows.append({"request_no": r.request_no if r else "", "company": r.company_org if r else "",
+                             "kind": EXCHANGE_KINDS.get(e.kind, e.kind), "error_text": e.error_text,
+                             "attempts": e.attempts,
+                             "updated_at": e.updated_at.isoformat(timespec="seconds") if e.updated_at else "",
+                             "request_id": e.request_id})
+        cols = {"request_no": "شماره", "company": "شرکت", "kind": "نوع تراکنش", "error_text": "خطا",
+                "attempts": "تلاش‌ها", "updated_at": "آخرین تلاش"}
+        return cols, rows, "تراکنش‌های ناموفق با راهکاران"
+    # سایر کنترل‌ها: پرونده‌های دارای مغایرت
+    target_ids = set()
+    for r in requests:
+        if value == "D-01":
+            for a in r.applicants:
+                if a.status == ApplicantStatus.HIRED:
+                    sec = a.security_check and a.security_check.result == "CLEARED"
+                    sel = a.selection_check and a.selection_check.result == "CLEARED"
+                    if not (sec and sel):
+                        target_ids.add(r.id)
+        elif value == "D-02" and r.permit:
+            approved_map = {i.position_item_id: i.approved_count for i in r.permit.items}
+            for pid, cap in approved_map.items():
+                hired = sum(1 for a in r.applicants if a.position_item_id == pid and a.status == ApplicantStatus.HIRED)
+                if hired > cap:
+                    target_ids.add(r.id)
+        elif value == "D-03" and r.permit and r.tcg is None:
+            target_ids.add(r.id)
+        elif value == "D-04" and r.status == ReqStatus.FINALIZED:
+            if not any(e.request_id == r.id and e.status == "SUCCESS" for e in exchanges):
+                target_ids.add(r.id)
+    for rid_ in sorted(target_ids):
+        r = req_by_id.get(rid_)
+        if r:
+            rows.append({"request_no": r.request_no, "company": r.company_org, "subject": r.subject,
+                         "status_label": REQ_STATUS_LABELS.get(r.status, r.status), "request_id": r.id})
+    cols = {"request_no": "شماره", "company": "شرکت", "subject": "موضوع", "status_label": "وضعیت"}
+    return cols, rows, f"پرونده‌های دارای مغایرت {value}"
+
+
+DRILL_IMPL = {
+    "stage_dwell": _drill_stage_dwell,
+    "decision_deadline": _drill_decision_deadline,
+    "capacity": _drill_capacity,
+    "funnel": _drill_funnel,
+    "pending_checks": _drill_pending_checks,
+    "integrations": _drill_integrations,
+}
+
+
+@router.get("/{rid}/drill")
+def drill_report(
+    rid: str,
+    key: str = "",
+    value: str = "",
+    org: str | None = None,
+    position_type: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _check_access(user, rid)
+    if rid not in DRILL_IMPL:
+        raise HTTPException(404, "گزارش یافت نشد")
+    params = {"org": org, "status": None, "position_type": position_type,
+              "from": from_date, "to": to_date, "key": key}
+    now = datetime.utcnow()
+    cols, rows, title = DRILL_IMPL[rid](db, user, params, value, now)
+    cleaned = {k: v for k, v in params.items() if v not in (None, "", "ALL")}
+    return {
+        "id": rid,
+        "title": title,
+        "columns": cols,
+        "rows": rows,
+        "generated_at": now.isoformat(timespec="seconds"),
+        "filters_applied": cleaned or {"محدوده": "مطابق سطح دسترسی نقش کاربر"},
+        "parent_title": REPORT_DEFS[rid]["title"],
+    }

@@ -4,8 +4,8 @@ import { faNum } from './jalali.js'
 
 export const PALETTE = ['#a78bfa', '#f472b6', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#c084fc', '#2dd4bf']
 
-/* ---------- نمودار ستونی عمودی (SVG) ---------- */
-export function BarChart({ data, height = 230, color = PALETTE[0] }) {
+/* ---------- نمودار ستونی عمودی (SVG) — قابل کلیک برای دریل‌دان ---------- */
+export function BarChart({ data, height = 230, color = PALETTE[0], onSelect }) {
   if (!data?.length) return <div className="empty">داده‌ای برای نمایش وجود ندارد</div>
   const max = Math.max(...data.map((d) => d.value), 1)
   const W = Math.max(data.length * 74, 280)
@@ -21,9 +21,9 @@ export function BarChart({ data, height = 230, color = PALETTE[0] }) {
           const y = H - padB - h
           const gcolor = PALETTE[i % PALETTE.length] || color
           return (
-            <g key={i}>
-              <title>{`${d.label}: ${faNum(d.value)}`}</title>
-              <rect x={x} y={y} width={bw} height={h} rx={7} fill={gcolor} opacity="0.92">
+            <g key={i} style={onSelect ? { cursor: 'pointer' } : undefined} onClick={onSelect ? () => onSelect(d) : undefined}>
+              <title>{`${d.label}: ${faNum(d.value)}${onSelect ? ' — برای تفکیک کلیک کنید' : ''}`}</title>
+              <rect x={x} y={y} width={bw} height={h} rx={7} fill={gcolor} opacity={onSelect ? 0.95 : 0.92}>
                 {d.value ? <animate attributeName="height" from="0" to={h} dur="0.5s" fill="freeze" /> : null}
               </rect>
               <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontSize="12" fontWeight="700" fill="currentColor">
@@ -45,14 +45,17 @@ export function BarChart({ data, height = 230, color = PALETTE[0] }) {
   )
 }
 
-/* ---------- نمودار میله‌ای افقی (RTL طبیعی) ---------- */
-export function HBarChart({ data, unit = '' }) {
+/* ---------- نمودار میله‌ای افقی (RTL) — قابل کلیک برای دریل‌دان ---------- */
+export function HBarChart({ data, unit = '', onSelect }) {
   if (!data?.length) return <div className="empty">داده‌ای برای نمایش وجود ندارد</div>
   const max = Math.max(...data.map((d) => d.value), 1)
   return (
     <div className="hbarchart">
       {data.map((d, i) => (
-        <div className="hbar-row" key={i} title={`${d.label}: ${faNum(d.value)}${unit}`}>
+        <div className={`hbar-row${onSelect ? ' clickable' : ''}`} key={i}
+          title={`${d.label}: ${faNum(d.value)}${unit}${onSelect ? ' — برای تفکیک کلیک کنید' : ''}`}
+          onClick={onSelect ? () => onSelect(d) : undefined}
+          style={onSelect ? { cursor: 'pointer' } : undefined}>
           <div className="hbar-label">{d.label}</div>
           <div className="hbar-track">
             <div className="hbar-fill" style={{
@@ -63,6 +66,76 @@ export function HBarChart({ data, unit = '' }) {
           <div className="hbar-val">{faNum(d.value)}{unit}</div>
         </div>
       ))}
+    </div>
+  )
+}
+
+/* ---------- نمودار انباشته افقی (توزیع چندبخشی) ---------- */
+export function StackedChart({ data, legend, onSelect }) {
+  if (!data?.length) return <div className="empty">داده‌ای برای نمایش وجود ندارد</div>
+  const colors = ['#34d399', '#fbbf24', '#f87171', '#38bdf8', '#a78bfa', '#f472b6']
+  return (
+    <div className="stacked-chart">
+      {legend ? (
+        <div className="stack-legend">
+          {legend.map((l, i) => (
+            <span key={i}><span className="dot" style={{ background: colors[i % colors.length] }} />{l}</span>
+          ))}
+        </div>
+      ) : null}
+      {data.map((row, i) => {
+        const total = row.values.reduce((s, v) => s + v, 0) || 1
+        return (
+          <div className="stack-row" key={i} onClick={onSelect ? () => onSelect(row) : undefined}
+            style={onSelect ? { cursor: 'pointer' } : undefined}
+            title={`${row.label} — مجموع ${faNum(total)}`}>
+            <div className="stack-label">{row.label}</div>
+            <div className="stack-track">
+              {row.values.map((v, j) => v > 0 ? (
+                <div key={j} className="stack-seg" style={{ width: `${(v * 100) / total}%`, background: colors[j % colors.length] }}>
+                  {(v * 100) / total >= 14 ? faNum(v) : ''}
+                </div>
+              ) : null)}
+            </div>
+            <div className="stack-total">{faNum(total)}</div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ---------- نمودار سطحی (Area) برای روند زمانی ---------- */
+export function AreaChart({ data, height = 210, color = PALETTE[0] }) {
+  if (!data?.length) return <div className="empty">داده‌ای برای نمایش وجود ندارد</div>
+  const W = Math.max(data.length * 84, 300), H = height
+  const padB = 40, padT = 16, padS = 16
+  const max = Math.max(...data.map((d) => d.value), 1)
+  const step = (W - padS * 2) / Math.max(data.length - 1, 1)
+  const pts = data.map((d, i) => [padS + i * step, H - padB - (d.value / max) * (H - padB - padT)])
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ')
+  const area = `${line} L${pts[pts.length - 1][0]},${H - padB} L${pts[0][0]},${H - padB} Z`
+  return (
+    <div className="area-wrap">
+      <svg className="area-chart" viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', minWidth: W, color: 'var(--text-3)' }} role="img">
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill="url(#areaGrad)" />
+        <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {pts.map((p, i) => (
+          <g key={i}>
+            <circle cx={p[0]} cy={p[1]} r="4.5" fill={color} stroke="var(--glass-strong)" strokeWidth="2">
+              <title>{`${data[i].label}: ${faNum(data[i].value)}`}</title>
+            </circle>
+            <text x={p[0]} y={H - padB + 18} textAnchor="middle" fontSize="10.5" fill="currentColor">{data[i].label}</text>
+            <text x={p[0]} y={p[1] - 11} textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor">{faNum(data[i].value)}</text>
+          </g>
+        ))}
+      </svg>
     </div>
   )
 }
@@ -109,14 +182,17 @@ export function DonutChart({ data, size = 180, thickness = 26, centerLabel = 'م
   )
 }
 
-/* ---------- قیف جذب ---------- */
-export function FunnelChart({ steps }) {
+/* ---------- قیف جذب — پله‌ها قابل کلیک برای دریل‌دان ---------- */
+export function FunnelChart({ steps, onSelect }) {
   if (!steps?.length) return <div className="empty">داده‌ای برای نمایش وجود ندارد</div>
   const max = Math.max(...steps.map((s) => s.count), 1)
   return (
     <div className="funnel">
       {steps.map((s, i) => (
-        <div className="funnel-row" key={i}>
+        <div className={`funnel-row${onSelect ? ' clickable' : ''}`} key={i}
+          onClick={onSelect ? () => onSelect(s) : undefined}
+          style={onSelect ? { cursor: 'pointer' } : undefined}
+          title={`${s.label}: ${faNum(s.count)}${onSelect ? ' — برای تفکیک کلیک کنید' : ''}`}>
           <div className="funnel-num">{faNum(i + 1)}</div>
           <div className="funnel-label">{s.label}</div>
           <div className="hbar-track" style={{ flex: 1 }}>

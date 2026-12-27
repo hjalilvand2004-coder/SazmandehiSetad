@@ -137,7 +137,8 @@ export default function SmartAssistant({ user }) {
       (tasks.length
         ? `شما ${faNum(tasks.length)} اقدام در انتظار دارید؛ از دکمه‌های زیر مستقیم بروید یا بپرسید «کارهای من چیست؟»`
         : 'در حال حاضر اقدام در انتظاری برای شما نیست؛ هر سوالی درباره فرآیند جذب دارید بپرسید.')
-    setMsgs([{ from: 'bot', text: intro, acts: quickChips().slice(0, 4) }])
+    // چیپ‌های اقدام فقط در نوار پایین ویجت رندر می‌شوند (بدون تکرار در متن خوش‌آمد)
+    setMsgs([{ from: 'bot', text: intro, acts: null }])
   }
 
   function quickChips() {

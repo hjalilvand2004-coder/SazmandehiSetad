@@ -516,3 +516,44 @@ def org_summary(
         "hire_trend": [{"label": y, "value": v} for y, v in sorted(hire_years.items())],
         "top_vacancy_units": unit_rows[:8],
     }
+
+
+@router.get("/karsanji-sync")
+def karsanji_sync(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """واکشی نمادین کمبود نیرو از سامانه کارسنجی مقصد (شبیه‌سازی اتصال زنده).
+
+    در عملکرد واقعی، این endpoint به WebService کارسنجی متصل می‌شود؛ ساختار پاسخ
+    همان ساختار نهایی است تا فرانت‌اند بدون تغییر به اتصال واقعی مهاجرت کند.
+    """
+    if user.role not in (Role.COMPANY, Role.GROUP, Role.HQ_HR, Role.ADMIN):
+        raise HTTPException(403, "واکشی از سامانه کارسنجی برای نقش شما مجاز نیست")
+    units = db.query(OrgUnit).all()
+    if user.role == Role.COMPANY:
+        units = [u for u in units if u.org_name == user.org_name]
+    leaf_ids = {u.id for u in units} - {u.parent_id for u in units if u.parent_id}
+    orgs: dict[str, dict] = {}
+    for u in units:
+        s = _unit_stats(u)
+        row = orgs.setdefault(u.org_name, {"org_name": u.org_name, "authorized": 0, "active": 0, "vacancy": 0, "units": []})
+        if u.id in leaf_ids:
+            row["authorized"] += s["authorized"]
+        row["active"] += s["employees_active"]
+        if s["vacancy"] > 0:
+            row["units"].append({"unit": u.name, "authorized": s["authorized"],
+                                 "active": s["employees_active"], "vacancy": s["vacancy"]})
+    for row in orgs.values():
+        for u in units:
+            if u.unit_type == "COMPANY" and u.org_name == row["org_name"] and u.authorized_headcount:
+                row["authorized"] = u.authorized_headcount
+        row["vacancy"] = max(row["authorized"] - row["active"], 0)
+        row["fill_pct"] = round(row["active"] * 100 / row["authorized"]) if row["authorized"] else 0
+        row["units"].sort(key=lambda x: -x["vacancy"])
+    return {
+        "source": "سامانه کارسنجی (شبیه‌سازی اتصال — در استقرار واقعی: WebService کارسنجی)",
+        "synced_at": datetime.utcnow().isoformat(timespec="seconds"),
+        "status": "ok",
+        "orgs": list(orgs.values()),
+    }

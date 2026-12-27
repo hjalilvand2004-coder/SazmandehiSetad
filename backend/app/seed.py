@@ -77,23 +77,23 @@ SAMPLE_POSITIONS = [
 ORG1 = "شرکت زیرمجموعه نمونه"
 ORG2 = "شرکت پتروشیمی زیرمجموعه"
 
-# (key, parent_key, name, code, unit_type, authorized)
+# (key, parent_key, name, code, unit_type, authorized) — ظرفیت ریشه شرکت = کل پست مصوب شرکت
 UNIT_TREE = [
-    ("root1", None, ORG1, "ORG-100", "COMPANY", 120),
-    ("dep_prod", "root1", "معاونت تولید", "ORG-110", "DEPUTY", 55),
+    ("root1", None, ORG1, "ORG-100", "COMPANY", 85),
+    ("dep_prod", "root1", "معاونت تولید", "ORG-110", "DEPUTY", 0),
     ("dep_elec", "dep_prod", "اداره برق و ابزار دقیق", "ORG-111", "DEPARTMENT", 14),
     ("dep_ctrl", "dep_prod", "اداره کنترل تولید", "ORG-112", "DEPARTMENT", 10),
-    ("dep_it", "root1", "معاونت فناوری اطلاعات", "ORG-120", "DEPUTY", 20),
+    ("dep_it", "root1", "معاونت فناوری اطلاعات", "ORG-120", "DEPUTY", 0),
     ("dep_net", "dep_it", "اداره شبکه و امنیت", "ORG-121", "DEPARTMENT", 8),
     ("dep_sw", "dep_it", "اداره توسعه نرم‌افزار", "ORG-122", "DEPARTMENT", 8),
-    ("dep_hr", "root1", "معاونت منابع انسانی و پشتیبانی", "ORG-130", "DEPUTY", 25),
+    ("dep_hr", "root1", "معاونت منابع انسانی و پشتیبانی", "ORG-130", "DEPUTY", 0),
     ("dep_hr1", "dep_hr", "اداره منابع انسانی", "ORG-131", "DEPARTMENT", 8),
     ("dep_maint", "dep_hr", "اداره تأسیسات و نگهداری", "ORG-132", "DEPARTMENT", 16),
-    ("root2", None, ORG2, "ORG-200", "COMPANY", 80),
-    ("dep_ops", "root2", "معاونت عملیات", "ORG-210", "DEPUTY", 45),
+    ("root2", None, ORG2, "ORG-200", "COMPANY", 70),
+    ("dep_ops", "root2", "معاونت عملیات", "ORG-210", "DEPUTY", 0),
     ("dep_op1", "dep_ops", "اداره بهره‌برداری", "ORG-211", "DEPARTMENT", 30),
     ("dep_hse", "dep_ops", "اداره ایمنی و HSE", "ORG-212", "DEPARTMENT", 10),
-    ("dep_fin", "root2", "معاونت اداری و مالی", "ORG-220", "DEPUTY", 25),
+    ("dep_fin", "root2", "معاونت اداری و مالی", "ORG-220", "DEPUTY", 0),
     ("dep_fin1", "dep_fin", "اداره مالی", "ORG-221", "DEPARTMENT", 10),
     ("dep_serv", "dep_fin", "اداره حراست و خدمات", "ORG-222", "DEPARTMENT", 8),
 ]
@@ -195,21 +195,30 @@ def _seed_org(db: Session) -> None:
 
 
 def _seed_employees(db: Session, units: dict[str, OrgUnit]) -> None:
-    """نیروی انسانی نمونه: ترکیب واقع‌نما با کمبود نیرو در اداره برق/شبکه."""
+    """نیروی انسانی نمونه: تشکیلات با پرشدن حداقل ۹۰٪ ظرفیت (کمبود کم و واقع‌نما)."""
     positions_by_unit: dict[int, list[OrgPosition]] = {}
     for p in db.query(OrgPosition).all():
         positions_by_unit.setdefault(p.org_unit_id, []).append(p)
 
     counter = 0
-    # نقشه ظرفیت واقع‌نما: نسبت پرشدن هر واحد (خلص واقعی برای کمبود نیرو)
-    FILL = {"dep_elec": 9, "dep_ctrl": 8, "dep_net": 6, "dep_sw": 7, "dep_hr1": 6,
-            "dep_maint": 13, "dep_op1": 24, "dep_hse": 8, "dep_fin1": 9, "dep_serv": 6}
-    for key, active_count in FILL.items():
+    # نقشه صریح نیروی هر واحد: (تعداد شاغل، مرخصی، قطع همکاری)
+    # ORG1: برگ‌ها 61 شاغل + 21 شاغل ستادی = 82 شاغل از 85 پست مصوب (96.5٪، کمبود ۳)
+    # ORG2: برگ‌ها 53 + ستادی 14 = 67 شاغل از 70 (95.7٪، کمبود ۳)
+    EMP_PLAN = {
+        "dep_elec": (13, 1, 1), "dep_ctrl": (10, 0, 1), "dep_net": (7, 1, 0),
+        "dep_sw": (8, 0, 1), "dep_hr1": (8, 0, 0), "dep_maint": (15, 1, 1),
+        "dep_op1": (27, 1, 1), "dep_hse": (9, 0, 0), "dep_fin1": (9, 1, 0),
+        "dep_serv": (8, 0, 1),
+        "root1": (6, 0, 0), "dep_prod": (5, 0, 0), "dep_it": (5, 0, 0), "dep_hr": (5, 0, 0),
+        "root2": (5, 0, 0), "dep_ops": (5, 0, 0), "dep_fin": (4, 0, 0),
+    }
+    EDUCATIONS = ["کارشناسی مهندسی برق", "کارشناسی ارشد مهندسی صنایع", "کارشناسی کامپیوتر",
+                  "کارشناسی مکانیک", "دیپلم فنی و حرفه‌ای", "کارشناسی حسابداری"]
+    for key, (n_active, n_leave, n_sep) in EMP_PLAN.items():
         unit = units[key]
         unit_positions = positions_by_unit.get(unit.id, [])
-        status_pool = ["ACTIVE"] * active_count + ["LEAVE", "ACTIVE", "SEPARATED", "ACTIVE"]
-        pool = status_pool[: active_count + 3]
-        for i, st in enumerate(pool):
+        statuses = ["ACTIVE"] * n_active + ["LEAVE"] * n_leave + ["SEPARATED"] * n_sep
+        for i, st in enumerate(statuses):
             name = f"{FIRST_NAMES[(counter + i) % 20]} {LAST_NAMES[(counter + i * 3) % 20]}"
             pos = unit_positions[i % len(unit_positions)] if unit_positions else None
             counter += 1
@@ -222,25 +231,8 @@ def _seed_employees(db: Session, units: dict[str, OrgUnit]) -> None:
                 personnel_code=f"{11000 + counter}",
                 employment_type=EMPLOYMENT_CYCLE[counter % len(EMPLOYMENT_CYCLE)],
                 status=st,
-                job_title=pos.title if pos else "",
-                education=["کارشناسی مهندسی برق", "کارشناسی ارشد مهندسی صنایع", "کارشناسی کامپیوتر",
-                           "کارشناسی مکانیک", "دیپلم فنی و حرفه‌ای", "کارشناسی حسابداری"][counter % 6],
-                hire_date=HIRE_DATES[counter % len(HIRE_DATES)],
-            ))
-    # نیرو در معاونت‌ها و ریشه‌ها
-    for key in ("root1", "dep_prod", "dep_it", "dep_hr", "root2", "dep_ops", "dep_fin"):
-        unit = units[key]
-        for i in range(4 if key.startswith(("root", "dep_")) else 2):
-            counter += 1
-            db.add(Employee(
-                org_name=unit.org_name, org_unit_id=unit.id,
-                full_name=f"{FIRST_NAMES[counter % 20]} {LAST_NAMES[(counter * 7) % 20]}",
-                national_id=f"00{10000000 + counter * 137917 % 89999999}",
-                personnel_code=f"{11000 + counter}",
-                employment_type="OFFICIAL" if counter % 3 else "CONTRACTUAL",
-                status="ACTIVE",
-                job_title="مدیر واحد" if i == 0 else "کارشناس",
-                education="کارشناسی ارشد مدیریت",
+                job_title=pos.title if pos else ("مدیر واحد" if i == 0 else "کارشناس"),
+                education=EDUCATIONS[counter % len(EDUCATIONS)],
                 hire_date=HIRE_DATES[counter % len(HIRE_DATES)],
             ))
     db.commit()

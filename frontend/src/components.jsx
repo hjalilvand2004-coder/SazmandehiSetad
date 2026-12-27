@@ -103,3 +103,46 @@ export function Meta({ k, v }) {
     </div>
   )
 }
+
+/* ---------- مودال شکیل سراسری ---------- */
+export function Modal({ title, icon = '📝', subtitle, onClose, children, footer, wide = false, tone = 'primary' }) {
+  React.useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [onClose])
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div className={`modal-card tone-${tone}${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head">
+          <div className="modal-ico">{icon}</div>
+          <div className="modal-tt">
+            <div className="t">{title}</div>
+            {subtitle ? <div className="s">{subtitle}</div> : null}
+          </div>
+          <button className="modal-close" onClick={onClose} title="بستن (Esc)">✕</button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer ? <div className="modal-foot">{footer}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+export function ConfirmModal({ title = 'تأیید عملیات', icon = '⚠️', message, confirmLabel = 'تأیید و انجام', danger = false, onConfirm, onClose }) {
+  return (
+    <Modal title={title} icon={icon} onClose={onClose} tone={danger ? 'danger' : 'primary'}
+      footer={
+        <>
+          <button className="btn secondary" onClick={onClose}>انصراف</button>
+          <button className={danger ? 'btn danger' : 'btn'} onClick={() => { onConfirm?.(); onClose?.() }}>{confirmLabel}</button>
+        </>
+      }>
+      <div style={{ fontSize: 13.5, lineHeight: 2.1, color: 'var(--text-1)' }}>{message}</div>
+    </Modal>
+  )
+}

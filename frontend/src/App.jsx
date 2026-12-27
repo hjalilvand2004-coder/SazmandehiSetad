@@ -49,17 +49,42 @@ export default function App() {
           }
         />
         <Route path="/requests" element={<Shell user={user} logout={logout}><Requests user={user} /></Shell>} />
-        <Route path="/requests/new" element={<Shell user={user} logout={logout}><NewRequestPage /></Shell>} />
+        <Route path="/requests/new" element={<Shell user={user} logout={logout}>
+          <RoleGate user={user} allow={['COMPANY']} page="ثبت درخواست جذب"><NewRequestPage /></RoleGate>
+        </Shell>} />
         <Route path="/requests/:id" element={<Shell user={user} logout={logout}><RequestDetail user={user} /></Shell>} />
         <Route path="/reports" element={<Shell user={user} logout={logout}><Reports user={user} /></Shell>} />
         <Route path="/org" element={<Shell user={user} logout={logout}><OrgChart user={user} /></Shell>} />
-        <Route path="/hr" element={<Shell user={user} logout={logout}><HR user={user} /></Shell>} />
-        <Route path="/admin/users" element={<Shell user={user} logout={logout}><AdminUsers user={user} /></Shell>} />
+        <Route path="/hr" element={<Shell user={user} logout={logout}>
+          <RoleGate user={user} allow={['COMPANY', 'GROUP', 'HQ_HR', 'ADMIN']} page="منابع انسانی"><HR user={user} /></RoleGate>
+        </Shell>} />
+        <Route path="/admin/users" element={<Shell user={user} logout={logout}>
+          <RoleGate user={user} allow={['ADMIN']} page="مدیریت کاربران"><AdminUsers user={user} /></RoleGate>
+        </Shell>} />
 
         <Route path="*" element={<Navigate to={authed ? '/' : '/home'} replace />} />
       </Routes>
     </HashRouter>
   )
+}
+
+/* ---------- گیت دسترسی نقش‌محور صفحات (در کنار کنترل بک‌اند) ---------- */
+function RoleGate({ user, allow, page, children }) {
+  if (!allow.includes(user?.role)) {
+    return (
+      <div className="card">
+        <h3>🔒 دسترسی محدود</h3>
+        <p className="hint" style={{ lineHeight: 2 }}>
+          صفحه «{page}» برای نقش «{user?.role_label || 'نامشخص'}» فعال نیست.
+          این صفحه فقط برای نقش‌های مجاز در دسترس است؛ سطح دسترسی شما توسط مدیر سامانه تعیین می‌شود.
+        </p>
+        <p className="hint" style={{ color: 'var(--text-3)', fontSize: 12 }}>
+          نقش‌های دارای دسترسی: {allow.join('، ')}
+        </p>
+      </div>
+    )
+  }
+  return children
 }
 
 /* ---------- پوسته سامانه: سایدبار سمت راست (RTL) + محتوا ---------- */
@@ -89,7 +114,7 @@ function Shell({ user, logout, children }) {
         <nav>
           <NavLink to="/org" className={cls}>🏢 ساختار تشکیلاتی</NavLink>
           {['COMPANY', 'GROUP', 'HQ_HR', 'ADMIN'].includes(user.role) && (
-            <NavLink to="/hr" className={cls}>👥 نیروی انسانی</NavLink>
+            <NavLink to="/hr" className={cls}>👥 منابع انسانی</NavLink>
           )}
           <NavLink to="/reports" className={cls}>📊 گزارش‌های مدیریتی</NavLink>
         </nav>

@@ -208,7 +208,58 @@ ok("قواعد حذف: واحد دارای نیرو قابل حذف نیست؛ �
 s, d = call("GET", "/org/summary", tok["hqhr"])
 orgs = {o["org_name"]: o for o in d["orgs"]}
 assert orgs["شرکت زیرمجموعه نمونه"]["vacancy"] > 0
+assert orgs["شرکت زیرمجموعه نمونه"]["fill_pct"] >= 90, orgs["شرکت زیرمجموعه نمونه"]
+assert orgs["شرکت پتروشیمی زیرمجموعه"]["fill_pct"] >= 90, orgs["شرکت پتروشیمی زیرمجموعه"]
 assert len(d["top_vacancy_units"]) > 0 and d["hire_trend"]
-ok(f"تحلیل منابع انسانی: کمبود نیرو + واحدهای پرکمبود + روند جذب سالانه")
+ok(f"تحلیل منابع انسانی: پرشدن ≥۹۰٪ هر دو شرکت + کمبود جزئی واقع‌نما + روند جذب")
+
+print("== واکشی کارسنجی")
+s, d = call("GET", "/org/karsanji-sync", tok["hqhr"])
+assert s == 200 and d["status"] == "ok" and len(d["orgs"]) >= 2
+assert all(o["fill_pct"] >= 90 for o in d["orgs"])
+s, d = call("GET", "/org/karsanji-sync", tok["security"])
+assert s == 403
+ok("کارسنجی: واکشی کمبود نیرو با پرشدن ≥۹۰٪ + مسدود برای حراست")
+
+print("== دریل‌دان گزارش‌ها (لایه ۲ و ۳)")
+s, d = call("GET", "/reports/stage_dwell/drill?key=stage&value=SUBMITTED", tok["hqhr"])
+assert s == 200 and d["rows"], d
+row = d["rows"][0]
+assert row["request_no"].startswith("RQ-") and "days_in_stage" in row and row["request_id"]
+ok(f"لایه ۲ توقف پرونده‌ها: {len(d['rows'])} پرونده در مرحله انتخابی با روزهای توقف")
+
+s, d = call("GET", "/reports/decision_deadline/drill?key=bucket&value=on_time", tok["hqhr"])
+assert s == 200 and len(d["rows"]) >= 6 and d["rows"][0]["decided_at"] != "—"
+s, d = call("GET", "/reports/decision_deadline/drill?key=bucket&value=returned", tok["hqhr"])
+assert s == 200 and len(d["rows"]) >= 1
+ok("لایه ۲ مهلت تعیین‌تکلیف: تفکیک در-مهلت و عودت")
+
+s, d = call("GET", "/reports/funnel/drill?key=step&value=HIRED", tok["hqhr"])
+assert s == 200 and len(d["rows"]) >= 3 and d["rows"][0]["full_name"]
+s, d = call("GET", "/reports/funnel/drill?key=step&value=HIRED", tok["security"])
+assert s == 200 and d["rows"] and "full_name" not in d["columns"], "نقش محدود فقط شمارش تجمیعی می‌بیند"
+ok("لایه ۲ قیف جذب: فهرست متقاضیان برای دسترسی کامل + فقط شمارش برای نقش محدود")
+
+s, d = call("GET", "/reports/pending_checks/drill?key=queue&value=security", tok["hqhr"])
+assert s == 200 and d["rows"] and "full_name" not in d["columns"]
+assert all("awaiting_count" in r for r in d["rows"])
+ok("لایه ۲ صف حراست: شمارش به تفکیک پرونده بدون اطلاعات شخصی")
+
+s, d = call("GET", "/reports/integrations/drill?key=discrepancy&value=D-02", tok["hqhr"])
+assert s == 200 and len(d["rows"]) >= 1
+s, d = call("GET", "/reports/integrations/drill?key=discrepancy&value=D-05", tok["hqhr"])
+assert s == 200 and len(d["rows"]) >= 2 and d["rows"][0]["error_text"]
+ok("لایه ۲ مغایرت‌ها: پرونده‌های D-02 + تراکنش‌های ناموفق D-05")
+
+s, d = call("GET", "/reports/stage_dwell/drill?key=stage&value=SUBMITTED", tok["security"])
+assert s == 403
+ok("دریل‌دان گزارش‌های محرمانه برای نقش محدود مسدود است")
+
+s, d = call("GET", "/reports/stage_dwell/drill?key=stage&value=SUBMITTED", tok["hqhr"])
+rid_ = d["rows"][0].get("request_id") if d.get("rows") else None
+assert rid_, "ردیف دریل باید شناسه پرونده برای لایه ۳ داشته باشد"
+s, d = call("GET", "/requests/" + str(rid_), tok["hqhr"])
+assert s == 200 and d.get("logs"), "لایه ۳: جزئیات و تاریخچه پرونده"
+ok("لایه ۳: جزئیات کامل پرونده + تاریخچه گردش کار برای دریل‌دان")
 
 print(f"\n✅ ALL {PASS} CHECKS PASSED — reports/admin/org verified at {BASE}")
