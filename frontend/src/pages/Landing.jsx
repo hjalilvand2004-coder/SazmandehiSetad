@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { isLight, toggleTheme } from '../theme.js'
+import { MobileAppSection } from '../MobileApp.jsx'
 
 /* ---------- آسمان پرستاره (canvas) ---------- */
 function GalaxyCanvas() {
@@ -206,6 +207,8 @@ export default function Landing({ user }) {
           ))}
         </div>
       </section>
+
+      <MobileAppSection />
 
       <section className="landing-cta">
         <div className="cta-card">

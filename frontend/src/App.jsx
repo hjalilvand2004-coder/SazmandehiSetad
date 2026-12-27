@@ -13,6 +13,7 @@ import OrgChart from './pages/OrgChart.jsx'
 import HR from './pages/HR.jsx'
 import AdminUsers from './pages/AdminUsers.jsx'
 import SmartAssistant from './SmartAssistant.jsx'
+import { MobileAppModal } from './MobileApp.jsx'
 
 export default function App() {
   const [user, setUser] = useState(getStoredUser())
@@ -89,6 +90,7 @@ function RoleGate({ user, allow, page, children }) {
 
 /* ---------- پوسته سامانه: سایدبار سمت راست (RTL) + محتوا ---------- */
 function Shell({ user, logout, children }) {
+  const [showMobileApp, setShowMobileApp] = useState(false)
   if (!user || !getToken()) return <Navigate to="/login" replace />
   const initial = (user.full_name || user.username || '?').trim().charAt(0)
   const cls = ({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')
@@ -131,6 +133,9 @@ function Shell({ user, logout, children }) {
         <div className="sidebar-section">سامانه</div>
         <a className="sidebar-link hide-mobile" href="#/home">🌐 صفحه اصلی سایت</a>
         <a className="sidebar-link hide-mobile" href="/api/docs" target="_blank" rel="noreferrer">🧩 مستندات API</a>
+        <button type="button" className="sidebar-link ma-sidebar" onClick={() => setShowMobileApp(true)}>
+          📱 دانلود اپلیکیشن موبایل
+        </button>
 
         <div className="sidebar-footer">
           <div className="sidebar-user">
@@ -147,6 +152,7 @@ function Shell({ user, logout, children }) {
 
       <main className="admin-main">{children}</main>
       <SmartAssistant user={user} />
+      {showMobileApp && <MobileAppModal onClose={() => setShowMobileApp(false)} />}
     </div>
   )
 }

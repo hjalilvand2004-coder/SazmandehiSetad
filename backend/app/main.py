@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .database import Base, SessionLocal, engine, ensure_lightweight_migrations
-from .routers import admin, auth, checks, committee, dashboard, org, permits, reports, requests, tcg
+from .routers import admin, auth, checks, committee, dashboard, mobile, org, permits, reports, requests, tcg
 from .seed import seed_if_empty
 
 Base.metadata.create_all(engine)
@@ -18,7 +18,7 @@ app = FastAPI(
         "پیاده‌سازی الزامات و اقدامات فرآیند جذب کارکنان برای مشاغل کارشناسی و بالاتر "
         "مطابق بخشنامه مربوطه — بک‌اند FastAPI"
     ),
-    version="1.3.0",
+    version="1.3.2",
 )
 
 app.add_middleware(
@@ -40,6 +40,7 @@ app.include_router(dashboard.router, prefix="/api")
 app.include_router(org.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(mobile.router, prefix="/api")
 
 
 @app.on_event("startup")

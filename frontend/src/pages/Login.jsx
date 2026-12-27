@@ -86,6 +86,7 @@ export default function Login({ onLogin }) {
           </div>
           <div className="login-back-row">
             <Link to="/home">بازگشت به صفحه اصلی سامانه</Link>
+            <MobileAppButton label="دانلود اپلیکیشن اندروید" className="ma-login-link" />
           </div>
         </form>
       </div>

@@ -939,3 +939,107 @@ html.light-theme .drill-crumb .crumb { background: rgba(124, 58, 237, 0.08); col
 .clickable-kpi { transition: var(--transition); }
 .clickable-kpi:hover { border-color: var(--accent) !important; box-shadow: var(--shadow-glow); transform: translateY(-2px); }
 .clickable-kpi .lbl { color: var(--accent); }
+
+/* ---------- اپلیکیشن موبایل: مودال دانلود + کارت فرود ---------- */
+.ma-backdrop {
+  position: fixed; inset: 0; z-index: 999;
+  background: rgba(6, 4, 18, 0.66);
+  backdrop-filter: blur(7px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  animation: maFade 0.22s ease;
+}
+@keyframes maFade { from { opacity: 0 } to { opacity: 1 } }
+.ma-modal {
+  position: relative; width: min(560px, 100%); max-height: min(88vh, 640px);
+  overflow: auto;
+  background: var(--glass-strong, #16112e);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  animation: maPop 0.24s ease;
+}
+@keyframes maPop { from { transform: translateY(14px) scale(0.98); opacity: 0 } to { transform: none; opacity: 1 } }
+.ma-close {
+  position: absolute; top: 12px; left: 12px; width: 30px; height: 30px;
+  border-radius: 50%; border: 1px solid var(--glass-border);
+  background: transparent; color: var(--accent, #a78bfa);
+  font-size: 14px; cursor: pointer;
+}
+.ma-close:hover { background: rgba(167, 139, 250, 0.12) }
+.ma-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px }
+.ma-icon {
+  width: 46px; height: 46px; flex: none; display: grid; place-items: center;
+  font-size: 22px; border-radius: 14px;
+  background: var(--grad-primary, linear-gradient(135deg, #7c3aed, #f472b6));
+}
+.ma-head h3 { margin: 0 0 3px; font-size: 16.5px }
+.ma-head p { margin: 0; font-size: 12px; color: var(--text-3); line-height: 1.7 }
+.ma-body { display: flex; gap: 16px; align-items: stretch }
+.ma-qr { flex: none; text-align: center; display: flex; flex-direction: column; gap: 8px; justify-content: center }
+.ma-qr-box {
+  width: 128px; height: 128px; padding: 9px; background: #fff;
+  border-radius: 14px; display: inline-block;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+}
+.ma-qr-box svg { width: 100%; height: 100%; display: block }
+.ma-qr-hint { font-size: 10.5px; color: var(--text-3); max-width: 130px; line-height: 1.6 }
+.ma-info { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.ma-ver {
+  display: flex; gap: 8px; font-size: 12px; font-weight: 700; color: var(--accent-2, #38bdf8);
+}
+.ma-ver span {
+  background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 3px 10px; border-radius: 999px;
+}
+.ma-steps { margin: 2px 0 0; padding-right: 16px; font-size: 12px; color: var(--text-2); line-height: 1.9 }
+.ma-url {
+  font-size: 10.5px; color: var(--text-3); direction: ltr; text-align: left;
+  background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 6px 9px;
+  word-break: break-all;
+}
+.ma-login-link {
+  background: none; border: 1px dashed rgba(167, 139, 250, 0.45);
+  color: var(--accent); border-radius: 10px; padding: 5px 12px;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: background 0.15s;
+}
+.ma-login-link:hover { background: rgba(167, 139, 250, 0.12) }
+.login-back-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap }
+
+/* سایدبار: دکمه هم‌شکل لینک‌ها */
+button.ma-sidebar { width: 100%; text-align: right; cursor: pointer; color: var(--accent) }
+
+/* کارت فرود */
+.landing-mobile { max-width: 1120px; margin: 0 auto 34px; padding: 0 18px }
+.ma-landing-card {
+  display: flex; gap: 20px; align-items: center;
+  background: linear-gradient(120deg, rgba(124, 58, 237, 0.22), rgba(244, 114, 182, 0.14) 55%, rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 26px; padding: 26px;
+  box-shadow: 0 18px 60px rgba(124, 58, 237, 0.18);
+}
+.ma-landing-text { flex: 1; min-width: 0 }
+.ma-badge {
+  display: inline-block; font-size: 11.5px; font-weight: 800; color: #fff;
+  background: var(--grad-primary, linear-gradient(135deg, #7c3aed, #f472b6));
+  padding: 5px 14px; border-radius: 999px; margin-bottom: 12px;
+}
+.ma-landing-card h2 { margin: 0 0 10px; font-size: clamp(17px, 2.6vw, 23px) }
+.ma-landing-card p { margin: 0; font-size: 13px; line-height: 2; color: var(--text-2); max-width: 560px }
+.ma-landing-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 16px }
+.ma-btn-dl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer }
+.ma-meta { font-size: 11.5px; color: var(--text-3); font-weight: 700 }
+.ma-landing-qr { flex: none; display: flex; flex-direction: column; gap: 8px; align-items: center }
+.ma-landing-qr .ma-qr-box { width: 132px; height: 132px }
+.ma-landing-qr span { font-size: 11px; color: var(--text-3); font-weight: 700 }
+
+@media (max-width: 680px) {
+  .ma-body { flex-direction: column; align-items: center }
+  .ma-qr { order: -1 }
+  .ma-landing-card { flex-direction: column; text-align: center; padding: 22px 16px }
+  .ma-landing-card p { margin-inline: auto }
+  .ma-landing-actions { justify-content: center }
+  .ma-landing-qr { order: -1 }
+}
