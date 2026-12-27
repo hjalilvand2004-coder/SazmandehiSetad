@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, saveAuth } from '../api.js'
+import ThemeToggle from '../ThemeToggle.jsx'
 
 const DEMO = [
   { u: 'company', label: 'شرکت', icon: '🏢' },
@@ -33,7 +35,11 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="login-wrap">
+    <div className="login-page">
+      <div className="login-topbar">
+        <Link to="/home">→ صفحه اصلی سامانه</Link>
+        <ThemeToggle />
+      </div>
       <div className="login-card">
         <div className="login-side">
           <div style={{ fontSize: 30 }}>🧑‍💼</div>
@@ -49,7 +55,7 @@ export default function Login({ onLogin }) {
         </div>
         <form className="login-form" onSubmit={submit}>
           <h2>ورود به سامانه</h2>
-          <p style={{ color: 'var(--muted)', fontSize: 12.5, marginTop: 2 }}>نقش خود را انتخاب یا اطلاعات کاربری را وارد کنید</p>
+          <p style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>نقش خود را انتخاب یا اطلاعات کاربری را وارد کنید</p>
           <div className="field">
             <label>نام کاربری</label>
             <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="مثلاً company" autoFocus />
@@ -62,7 +68,7 @@ export default function Login({ onLogin }) {
           <button className="btn" style={{ width: '100%' }} disabled={busy || !username || !password}>
             {busy ? 'در حال ورود...' : 'ورود'}
           </button>
-          <div style={{ marginTop: 18, fontSize: 12.5, fontWeight: 700, color: '#344054' }}>حساب‌های نمونه (رمز همه: ۱۲۳۴۵۶)</div>
+          <div style={{ marginTop: 18, fontSize: 12.5, fontWeight: 700, color: 'var(--text-2)' }}>حساب‌های نمونه (رمز همه: ۱۲۳۴۵۶)</div>
           <div className="demo-accounts">
             {DEMO.map((d) => (
               <button
@@ -77,6 +83,9 @@ export default function Login({ onLogin }) {
                 {d.label}
               </button>
             ))}
+          </div>
+          <div className="login-back-row">
+            <Link to="/home">بازگشت به صفحه اصلی سامانه</Link>
           </div>
         </form>
       </div>

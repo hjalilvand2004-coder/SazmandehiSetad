@@ -1,13 +1,13 @@
 """End-to-end test: walks the full 11-step recruitment workflow and all circular rules.
 
-Usage: python e2e_test.py [base_url]   (default http://127.0.0.1:8000)
+Usage: python e2e_test.py [base_url]   (default http://127.0.0.1:8069)
 """
 import json
 import sys
 
 import requests
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8069"
 API = BASE + "/api"
 
 PASS = 0

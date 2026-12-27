@@ -1,0 +1,16 @@
+[Unit]
+Description=SazmandehiSetad — سامانه هوشمند مدیریت فرآیند جذب کارکنان
+After=network.target
+
+[Service]
+Type=simple
+# مسیر نصب پروژه روی سرور را در صورت تغییر اینجا اصلاح کنید
+WorkingDirectory=/opt/sazmandehi/backend
+ExecStart=/usr/bin/env python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8069
+Restart=always
+RestartSec=5
+# دیتابیس و لاگ در مسیر پروژه نگه داشته می‌شود
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=multi-user.target

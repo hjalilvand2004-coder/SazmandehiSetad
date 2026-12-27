@@ -1,7 +1,9 @@
 import React, { useState } from 'react'
-import { HashRouter, Routes, Route, NavLink, useNavigate } from 'react-router-dom'
-import { api, getStoredUser, getToken, clearAuth } from './api.js'
+import { HashRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom'
+import { getStoredUser, getToken, clearAuth } from './api.js'
+import ThemeToggle from './ThemeToggle.jsx'
 import Login from './pages/Login.jsx'
+import Landing from './pages/Landing.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Requests from './pages/Requests.jsx'
 import RequestDetail from './pages/RequestDetail.jsx'
@@ -10,66 +12,90 @@ import SmartAssistant from './SmartAssistant.jsx'
 
 export default function App() {
   const [user, setUser] = useState(getStoredUser())
+  const authed = !!(user && getToken())
+
+  function onLogin(u) {
+    setUser(u)
+    window.location.hash = '#/'
+  }
 
   function logout() {
     clearAuth()
     setUser(null)
-    window.location.hash = '#/login'
-  }
-
-  if (!user || !getToken()) {
-    return (
-      <Login
-        onLogin={(u) => {
-          setUser(u)
-          window.location.hash = '#/'
-        }}
-      />
-    )
+    window.location.hash = '#/home'
   }
 
   return (
     <HashRouter>
-      <Topbar user={user} logout={logout} />
-      <div className="container">
-        <Routes>
-          <Route path="/" element={<Dashboard user={user} />} />
-          <Route path="/requests" element={<Requests user={user} />} />
-          <Route path="/requests/new" element={<NewRequestPage />} />
-          <Route path="/requests/:id" element={<RequestDetail user={user} />} />
-        </Routes>
-      </div>
-      <SmartAssistant user={user} />
+      <Routes>
+        {/* عمومی: صفحه فرود و لاگین */}
+        <Route path="/home" element={<Landing user={user} />} />
+        <Route path="/login" element={authed ? <Navigate to="/" replace /> : <Login onLogin={onLogin} />} />
+
+        {/* سامانه (نیازمند ورود) — سایدبار راست دور همه مسیرها */}
+        {/* روت «/»: کاربر واردشده → داشبورد؛ بازدیدکننده → صفحه فرود */}
+        <Route
+          path="/"
+          element={
+            authed ? (
+              <Shell user={user} logout={logout}><Dashboard user={user} /></Shell>
+            ) : (
+              <Landing user={user} />
+            )
+          }
+        />
+        <Route path="/requests" element={<Shell user={user} logout={logout}><Requests user={user} /></Shell>} />
+        <Route path="/requests/new" element={<Shell user={user} logout={logout}><NewRequestPage /></Shell>} />
+        <Route path="/requests/:id" element={<Shell user={user} logout={logout}><RequestDetail user={user} /></Shell>} />
+
+        <Route path="*" element={<Navigate to={authed ? '/' : '/home'} replace />} />
+      </Routes>
     </HashRouter>
   )
 }
 
-function Topbar({ user, logout }) {
-  const navigate = useNavigate()
+/* ---------- پوسته سامانه: سایدبار سمت راست (RTL) + محتوا ---------- */
+function Shell({ user, logout, children }) {
+  if (!user || !getToken()) return <Navigate to="/login" replace />
   const initial = (user.full_name || user.username || '?').trim().charAt(0)
+  const cls = ({ isActive }) => 'sidebar-link' + (isActive ? ' active' : '')
   return (
-    <header className="topbar">
-      <div className="brand">
-        <div className="logo">🧑‍💼</div>
-        <div>
-          سامانه هوشمند جذب کارکنان
-          <div style={{ fontSize: 11, fontWeight: 400, color: '#c7d6ff' }}>مشاغل کارشناسی و بالاتر — مطابق بخشنامه</div>
+    <div className="admin-layout">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <div className="logo">🧑‍💼</div>
+          <div className="brand-text">
+            <span className="brand-name">سامانه جذب کارکنان</span>
+            <span className="brand-sub">مشاغل کارشناسی و بالاتر</span>
+          </div>
         </div>
-      </div>
-      <nav>
-        <NavLink to="/" end>داشبورد</NavLink>
-        <NavLink to="/requests">درخواست‌های جذب</NavLink>
-        {user.role === 'COMPANY' && <NavLink to="/requests/new">+ درخواست جدید</NavLink>}
-      </nav>
-      <div className="spacer" />
-      <div className="userbox">
-        <div className="who">
-          <div className="name">{user.full_name}</div>
-          <div className="role">{user.role_label}{user.org_name ? ` | ${user.org_name}` : ''}</div>
+
+        <div className="sidebar-section">کارپوشه</div>
+        <nav>
+          <NavLink to="/" end className={cls}>🏠 داشبورد و کارتابل</NavLink>
+          <NavLink to="/requests" end className={cls}>📋 درخواست‌های جذب</NavLink>
+          {user.role === 'COMPANY' && <NavLink to="/requests/new" className={cls}>➕ درخواست جدید</NavLink>}
+        </nav>
+
+        <div className="sidebar-section">سامانه</div>
+        <a className="sidebar-link hide-mobile" href="#/home">🌐 صفحه اصلی سایت</a>
+        <a className="sidebar-link hide-mobile" href="/api/docs" target="_blank" rel="noreferrer">🧩 مستندات API</a>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-user">
+            <div className="avatar">{initial}</div>
+            <div className="who">
+              <div className="name">{user.full_name}</div>
+              <div className="role">{user.role_label}{user.org_name ? ` | ${user.org_name}` : ''}</div>
+            </div>
+          </div>
+          <ThemeToggle full />
+          <button className="btn-logout" onClick={logout}>خروج از حساب</button>
         </div>
-        <div className="avatar">{initial}</div>
-        <button className="btn secondary sm" onClick={logout}>خروج</button>
-      </div>
-    </header>
+      </aside>
+
+      <main className="admin-main">{children}</main>
+      <SmartAssistant user={user} />
+    </div>
   )
 }
