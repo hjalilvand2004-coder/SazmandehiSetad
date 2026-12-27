@@ -17,8 +17,31 @@ export function NewRequestPage() {
   const [separations, setSeparations] = useState(0)
   const [sepDetail, setSepDetail] = useState('')
   const [positions, setPositions] = useState([{ ...EMPTY_POS }])
+  const [orgUnits, setOrgUnits] = useState([])
+  const [orgUnitId, setOrgUnitId] = useState('')
+  const [unitInfo, setUnitInfo] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // واحدهای تشکیلاتی شرکت (بر اساس کمبود نیرو) — بخش تشکیلات سامانه
+  React.useEffect(() => {
+    api.get('/org/tree').then((d) => {
+      const flat = []
+      const walk = (nodes) => {
+        for (const u of nodes || []) {
+          flat.push({ id: u.id, name: u.name, stats: u.stats })
+          walk(u.children)
+        }
+      }
+      walk(d.roots)
+      setOrgUnits(flat)
+    }).catch(() => { /* تشکیلات اختیاری است */ })
+  }, [])
+
+  React.useEffect(() => {
+    if (!orgUnitId) { setUnitInfo(null); return }
+    api.get(`/org/units/${orgUnitId}`).then(setUnitInfo).catch(() => setUnitInfo(null))
+  }, [orgUnitId])
 
   function setPos(i, key, val) {
     setPositions((ps) => ps.map((p, idx) => (idx === i ? { ...p, [key]: val } : p)))
@@ -34,6 +57,8 @@ export function NewRequestPage() {
         structure_size: Number(structure),
         separations_count: Number(separations),
         separations_detail: sepDetail,
+        org_unit_id: orgUnitId ? Number(orgUnitId) : null,
+        org_unit_name: unitInfo?.name || '',
         positions: positions.map((p) => ({ ...p, count: Number(p.count), min_experience: Number(p.min_experience) })),
       })
       navigate(`/requests/${d.id}`)
@@ -68,6 +93,22 @@ export function NewRequestPage() {
             <input type="text" value={sepDetail} onChange={(e) => setSepDetail(e.target.value)} placeholder="مثلاً: ۲ نفر بازنشستگی، ۱ نفر استعفا (کد پرسنلی...)" />
           </Field>
         </div>
+        <Field label="واحد سازمانی مبنای درخواست" hint="از ساختار تشکیلاتی سامانه — بر اساس کمبود نیروی همان واحد">
+          <select value={orgUnitId} onChange={(e) => setOrgUnitId(e.target.value)}>
+            <option value="">— انتخاب واحد تشکیلاتی —</option>
+            {orgUnits.map((u) => (
+              <option key={u.id} value={u.id}>{u.name} (کمبود: {u.stats?.vacancy ?? 0} نفر)</option>
+            ))}
+          </select>
+        </Field>
+        {unitInfo ? (
+          <div className="meta-grid" style={{ marginBottom: 14 }}>
+            <div className="meta-item"><div className="k">ظرفیت پست مصوب واحد</div><div className="v">{unitInfo.stats.authorized} نفر</div></div>
+            <div className="meta-item"><div className="k">شاغل فعال</div><div className="v">{unitInfo.stats.employees_active} نفر</div></div>
+            <div className="meta-item"><div className="k">کمبود نیرو</div><div className="v" style={{ color: unitInfo.stats.vacancy ? 'var(--warning)' : 'var(--success)' }}>{unitInfo.stats.vacancy} نفر</div></div>
+            <div className="meta-item"><div className="k">نرخ پرشدن</div><div className="v">{unitInfo.stats.fill_pct}٪</div></div>
+          </div>
+        ) : null}
         <Field label="شرح درخواست">
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>

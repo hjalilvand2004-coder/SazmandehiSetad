@@ -26,6 +26,8 @@ class RequestIn(BaseModel):
     structure_size: int = Field(..., ge=1, description="ساختار مصوب حوزه ستادی")
     separations_count: int = Field(0, ge=0, description="تعداد نفرات قطع همکاری کرده")
     separations_detail: str = ""
+    org_unit_id: int | None = Field(None, description="واحد سازمانی مبنای درخواست (تشکیلات)")
+    org_unit_name: str = Field("", description="نام واحد سازمانی مبنای درخواست")
     positions: list[PositionIn] = Field(..., min_length=1)
 
 

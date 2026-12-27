@@ -8,6 +8,10 @@ import Dashboard from './pages/Dashboard.jsx'
 import Requests from './pages/Requests.jsx'
 import RequestDetail from './pages/RequestDetail.jsx'
 import { NewRequestPage } from './pages/NewRequest.jsx'
+import Reports from './pages/Reports.jsx'
+import OrgChart from './pages/OrgChart.jsx'
+import HR from './pages/HR.jsx'
+import AdminUsers from './pages/AdminUsers.jsx'
 import SmartAssistant from './SmartAssistant.jsx'
 
 export default function App() {
@@ -47,6 +51,10 @@ export default function App() {
         <Route path="/requests" element={<Shell user={user} logout={logout}><Requests user={user} /></Shell>} />
         <Route path="/requests/new" element={<Shell user={user} logout={logout}><NewRequestPage /></Shell>} />
         <Route path="/requests/:id" element={<Shell user={user} logout={logout}><RequestDetail user={user} /></Shell>} />
+        <Route path="/reports" element={<Shell user={user} logout={logout}><Reports user={user} /></Shell>} />
+        <Route path="/org" element={<Shell user={user} logout={logout}><OrgChart user={user} /></Shell>} />
+        <Route path="/hr" element={<Shell user={user} logout={logout}><HR user={user} /></Shell>} />
+        <Route path="/admin/users" element={<Shell user={user} logout={logout}><AdminUsers user={user} /></Shell>} />
 
         <Route path="*" element={<Navigate to={authed ? '/' : '/home'} replace />} />
       </Routes>
@@ -76,6 +84,24 @@ function Shell({ user, logout, children }) {
           <NavLink to="/requests" end className={cls}>📋 درخواست‌های جذب</NavLink>
           {user.role === 'COMPANY' && <NavLink to="/requests/new" className={cls}>➕ درخواست جدید</NavLink>}
         </nav>
+
+        <div className="sidebar-section">تشکیلات و منابع انسانی</div>
+        <nav>
+          <NavLink to="/org" className={cls}>🏢 ساختار تشکیلاتی</NavLink>
+          {['COMPANY', 'GROUP', 'HQ_HR', 'ADMIN'].includes(user.role) && (
+            <NavLink to="/hr" className={cls}>👥 نیروی انسانی</NavLink>
+          )}
+          <NavLink to="/reports" className={cls}>📊 گزارش‌های مدیریتی</NavLink>
+        </nav>
+
+        {user.role === 'ADMIN' && (
+          <>
+            <div className="sidebar-section">مدیریت سامانه</div>
+            <nav>
+              <NavLink to="/admin/users" className={cls}>🔐 مدیریت کاربران</NavLink>
+            </nav>
+          </>
+        )}
 
         <div className="sidebar-section">سامانه</div>
         <a className="sidebar-link hide-mobile" href="#/home">🌐 صفحه اصلی سایت</a>

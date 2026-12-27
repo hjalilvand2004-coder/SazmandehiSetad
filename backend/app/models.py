@@ -48,6 +48,9 @@ class RecruitmentRequest(Base):
     status: Mapped[str] = mapped_column(String(32), default="DRAFT", index=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # واحد سازمانی مبنای درخواست (بر اساس کمبود نیرو — بخش تشکیلات)
+    org_unit_id: Mapped[int | None] = mapped_column(ForeignKey("org_units.id"), nullable=True)
+    org_unit_name: Mapped[str] = mapped_column(String(128), default="")
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # group decision
 
@@ -266,3 +269,109 @@ class WorkflowLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     request: Mapped[RecruitmentRequest] = relationship(back_populates="logs")
+
+
+# ==================================================================
+# ساختار و تشکیلات / منابع انسانی (بخش ج) + تبادل با راهکاران (گزارش ۶)
+# ==================================================================
+
+ORG_UNIT_TYPES = {
+    "HOLDING": "هلدینگ / گروه",
+    "COMPANY": "شرکت",
+    "DEPUTY": "معاونت",
+    "DEPARTMENT": "اداره / مدیریت",
+    "UNIT": "واحد / گروه کاری",
+    "OFFICE": "دفتر / ایستگاه",
+}
+
+EMPLOYMENT_TYPES = {
+    "OFFICIAL": "رسمی",
+    "CONTRACTUAL": "قراردادی",
+    "PROJECT": "پروژه‌ای",
+    "TEMPORARY": "موقت / ساعتی",
+}
+
+EMPLOYEE_STATUSES = {
+    "ACTIVE": "شاغل",
+    "LEAVE": "مرخصی / مأموریت بلندمدت",
+    "SEPARATED": "قطع همکاری",
+}
+
+
+class OrgUnit(Base):
+    """واحد تشکیلاتی — درخت سازمانی هر شرکت (و هلدینگ)."""
+
+    __tablename__ = "org_units"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_name: Mapped[str] = mapped_column(String(128), index=True)  # شرکت/هلدینگ مالک
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("org_units.id"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(128))
+    code: Mapped[str] = mapped_column(String(32), default="")
+    unit_type: Mapped[str] = mapped_column(String(16), default="UNIT")  # ORG_UNIT_TYPES
+    authorized_headcount: Mapped[int] = mapped_column(Integer, default=0)  # ظرفیت پست مصوب واحد
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    positions: Mapped[list["OrgPosition"]] = relationship(
+        back_populates="unit", cascade="all, delete-orphan"
+    )
+    employees: Mapped[list["Employee"]] = relationship(
+        back_populates="unit", cascade="all, delete-orphan"
+    )
+
+
+class OrgPosition(Base):
+    """عنوان پست سازمانی مصوب در یک واحد تشکیلاتی."""
+
+    __tablename__ = "org_positions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_unit_id: Mapped[int] = mapped_column(ForeignKey("org_units.id"), index=True)
+    title: Mapped[str] = mapped_column(String(128))
+    job_class: Mapped[str] = mapped_column(String(64), default="")  # طبقه شغلی
+    position_type: Mapped[str] = mapped_column(String(16), default="EXPERT")  # EXPERT / WORKER
+    count: Mapped[int] = mapped_column(Integer, default=1)  # تعداد پست در این عنوان
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    unit: Mapped[OrgUnit] = relationship(back_populates="positions")
+
+
+class Employee(Base):
+    """نیروی انسانی زیرمجموعه واحدهای تشکیلاتی."""
+
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_name: Mapped[str] = mapped_column(String(128), index=True)
+    org_unit_id: Mapped[int | None] = mapped_column(ForeignKey("org_units.id"), nullable=True, index=True)
+    org_position_id: Mapped[int | None] = mapped_column(ForeignKey("org_positions.id"), nullable=True)
+    full_name: Mapped[str] = mapped_column(String(128))
+    national_id: Mapped[str] = mapped_column(String(32), default="")
+    personnel_code: Mapped[str] = mapped_column(String(32), default="")
+    employment_type: Mapped[str] = mapped_column(String(16), default="OFFICIAL")  # EMPLOYMENT_TYPES
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", index=True)  # EMPLOYEE_STATUSES
+    job_title: Mapped[str] = mapped_column(String(128), default="")
+    education: Mapped[str] = mapped_column(String(128), default="")
+    hire_date: Mapped[str] = mapped_column(String(32), default="")  # شمسی ۱۴۰۲/۰۵/۰۱
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    unit: Mapped[OrgUnit | None] = relationship(back_populates="employees")
+    position: Mapped[OrgPosition | None] = relationship()
+
+
+class RahkaranExchange(Base):
+    """تراکنش تبادل با سامانه منابع انسانی مقصد (راهکاران) — گزارش مغایرت‌ها."""
+
+    __tablename__ = "rahkaran_exchanges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("recruitment_requests.id"), index=True)
+    applicant_id: Mapped[int | None] = mapped_column(ForeignKey("applicants.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), default="FINAL_REGISTER")  # FINAL_REGISTER / INQUIRY / VERIFY
+    status: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)  # PENDING / SUCCESS / FAILED
+    rahkaran_ref: Mapped[str] = mapped_column(String(64), default="")
+    error_text: Mapped[str] = mapped_column(Text, default="")
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

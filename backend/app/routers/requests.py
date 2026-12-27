@@ -65,6 +65,8 @@ def create_request(
         structure_size=body.structure_size,
         separations_count=body.separations_count,
         separations_detail=body.separations_detail,
+        org_unit_id=body.org_unit_id,
+        org_unit_name=body.org_unit_name,
         status=ReqStatus.DRAFT,
         created_by=user.id,
     )

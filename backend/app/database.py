@@ -24,6 +24,23 @@ class Base(DeclarativeBase):
     pass
 
 
+def ensure_lightweight_migrations(engine) -> None:
+    """ALTER-based column additions for existing databases (SQLite/PostgreSQL safe best-effort)."""
+    from sqlalchemy import text
+
+    statements = [
+        ("recruitment_requests", "org_unit_id", "INTEGER"),
+        ("recruitment_requests", "org_unit_name", "VARCHAR(128)"),
+    ]
+    with engine.connect() as conn:
+        for table, column, ddl in statements:
+            try:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+                conn.commit()
+            except Exception:
+                pass  # column already exists (or table not created yet)
+
+
 def get_db():
     db = SessionLocal()
     try:
