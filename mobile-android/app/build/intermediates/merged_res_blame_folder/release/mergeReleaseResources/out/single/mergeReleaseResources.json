@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "ir.sazmandehi.setad.app-release-47:/font_vazir.ttf.flat",
+        "source": "ir.sazmandehi.setad.app-main-48:/font/vazir.ttf"
+    },
+    {
+        "merged": "ir.sazmandehi.setad.app-release-47:/font_vazir_bold.ttf.flat",
+        "source": "ir.sazmandehi.setad.app-main-48:/font/vazir_bold.ttf"
+    },
+    {
+        "merged": "ir.sazmandehi.setad.app-release-47:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "ir.sazmandehi.setad.app-main-48:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "ir.sazmandehi.setad.app-release-47:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "ir.sazmandehi.setad.app-main-48:/mipmap-anydpi-v26/ic_launcher.xml"
+    }
+]
