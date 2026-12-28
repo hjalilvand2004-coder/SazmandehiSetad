@@ -4,12 +4,12 @@
 #  - افزودن colorama (وابستگی شرطی ویندوز که pip روی لینوکس نمی‌بیند)
 #  - حذف __pycache__ / bin / *.pyc (کاهش سطح خطای استخراج)
 #  - اعتبارسنجی چندلایه: ممیزی وابستگی + استخراج آزمایشی zip + ممیزی مجدد روی نسخه استخراج‌شده
-# خروجی: /home/z/my-project/download/SazmandehiSetad-Portable-v1.0.7.zip
+# خروجی: /home/z/my-project/download/SazmandehiSetad-Portable-v1.0.8.zip
 set -e
 ROOT=/home/z/my-project/download/recruitment-system
 OUT=/tmp/portable/SazmandehiSetad-Portable
 PYVER=3.12.8
-VER=1.0.7
+VER=1.0.8
 
 rm -rf /tmp/portable && mkdir -p "$OUT"
 
@@ -43,6 +43,22 @@ mkdir -p "$OUT/data"
 cp -r "$ROOT/backend/app" "$OUT/app"
 find "$OUT/app" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 ls "$OUT/app/static/index.html" >/dev/null && echo "   static OK"
+
+echo "== 5.5) اعتبارسنجی: هر فایلی که index.html ارجاع می‌دهد باید واقعاً موجود باشد"
+python3 - "$OUT" <<'PYEOF'
+import re, os, sys
+out = sys.argv[1]
+html = open(os.path.join(out, "app/static/index.html"), encoding="utf-8").read()
+refs = re.findall(r'(?:src|href)="(/assets/[^"]+)"', html)
+assert refs, "no /assets/ refs found in index.html"
+missing = [r for r in refs if not os.path.exists(os.path.join(out, "app/static", r.lstrip("/")))]
+assert not missing, f"MISSING static assets referenced by index.html: {missing}"
+# باندل زائد = هر فایل assets که ارجاع نشده (از build قبلی مانده)
+stale = [f for f in os.listdir(os.path.join(out, "app/static/assets"))
+         if ("/assets/" + f) not in refs]
+assert not stale, f"STALE bundles not referenced by index.html: {stale}"
+print("   static refs OK:", ", ".join(os.path.basename(r) for r in refs), "| no stale bundles")
+PYEOF
 
 echo "== 6) launcher خودتشخیص (smoke-test استارتاپ + باز شدن خودکار مرورگر)"
 python3 - "$OUT" <<'PYEOF'
@@ -136,7 +152,7 @@ pause
 with open(os.path.join(out, "start.bat"), "w", encoding="utf-8", newline="\r\n") as f:
     f.write(start_bat)
 
-readme = """سامانه هوشمند مدیریت فرآیند جذب کارکنان — نسخه پرتیبل v1.0.6 (ویندوز)
+readme = """سامانه هوشمند مدیریت فرآیند جذب کارکنان — نسخه پرتیبل v1.0.8 (ویندوز)
 =====================================================================
 
 بدون نیاز به نصب پایتون، PyCharm یا اینترنت. همه چیز داخل همین پوشه است.
@@ -156,7 +172,7 @@ readme = """سامانه هوشمند مدیریت فرآیند جذب کارک�
   admin    = مدیر سامانه
 
 اپلیکیشن موبایل اندروید (داخل همین پکیج):
-  • فایل SazmandehiSetad-Mobile-v1.0.0.apk در پوشه app\static\downloads قرار دارد.
+  • فایل SazmandehiSetad-Mobile-v1.0.1.apk در پوشه app\static\downloads قرار دارد.
   • دانلود از خود سرور (بدون وابستگی به سیستم دیگر):
       http://188.212.96.235:8069/api/mobile/apk
   • صفحه فرود و صفحه ورود سامانه هم دکمه دانلود با QR دارند؛ موبایل با اسکن QR مستقیم دانلود می‌کند.
