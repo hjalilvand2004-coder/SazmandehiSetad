@@ -1,6 +1,8 @@
-__pycache__/
-*.pyc
-backend/data/
-frontend/node_modules/
-frontend/.vite/
-.DS_Store
+skills/
+node_modules/
+.gradle-home/
+.gradle-dist/
+.android-sdk/
+download/recruitment-system/mobile-android/app/build/
+download/recruitment-system/mobile-android/.gradle/
+download/recruitment-system/mobile-android/local.properties
