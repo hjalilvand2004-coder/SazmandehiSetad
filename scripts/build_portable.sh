@@ -4,12 +4,12 @@
 #  - افزودن colorama (وابستگی شرطی ویندوز که pip روی لینوکس نمی‌بیند)
 #  - حذف __pycache__ / bin / *.pyc (کاهش سطح خطای استخراج)
 #  - اعتبارسنجی چندلایه: ممیزی وابستگی + استخراج آزمایشی zip + ممیزی مجدد روی نسخه استخراج‌شده
-# خروجی: /home/z/my-project/download/SazmandehiSetad-Portable-v1.0.8.zip
+# خروجی: /home/z/my-project/download/SazmandehiSetad-Portable-v1.0.9.zip
 set -e
 ROOT=/home/z/my-project/download/recruitment-system
 OUT=/tmp/portable/SazmandehiSetad-Portable
 PYVER=3.12.8
-VER=1.0.8
+VER=1.0.9
 
 rm -rf /tmp/portable && mkdir -p "$OUT"
 
@@ -152,7 +152,7 @@ pause
 with open(os.path.join(out, "start.bat"), "w", encoding="utf-8", newline="\r\n") as f:
     f.write(start_bat)
 
-readme = """سامانه هوشمند مدیریت فرآیند جذب کارکنان — نسخه پرتیبل v1.0.8 (ویندوز)
+readme = """سامانه هوشمند مدیریت فرآیند جذب کارکنان — نسخه پرتیبل v1.0.9 (ویندوز)
 =====================================================================
 
 بدون نیاز به نصب پایتون، PyCharm یا اینترنت. همه چیز داخل همین پوشه است.

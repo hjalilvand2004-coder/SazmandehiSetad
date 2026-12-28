@@ -1,5 +1,22 @@
 """FastAPI application entry point: API routers + built React frontend (if present)."""
+import mimetypes
 import os
+
+# روی ویندوز ماژول mimetypes نوع فایل را از رجیستری می‌خواند؛ اگر رجیستری پسوند
+# .css را به text/plain مپ کرده باشد مرورگر استایل را رد می‌کند و صفحه «بدون
+# گرافیک» بالا می‌آید. این overrideها نوع درست را روی هر سیستمی تضمین می‌کنند.
+for _t, _e in (
+    ("text/css", ".css"),
+    ("application/javascript", ".js"),
+    ("text/javascript", ".mjs"),
+    ("image/svg+xml", ".svg"),
+    ("application/json", ".json"),
+    ("font/woff", ".woff"),
+    ("font/woff2", ".woff2"),
+    ("image/png", ".png"),
+    ("image/x-icon", ".ico"),
+):
+    mimetypes.add_type(_t, _e)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
